@@ -27,5 +27,7 @@ def test_build_metrics_returns_accuracy_and_timing():
 
     assert metrics["accuracy"] == 0.6667
     assert metrics["per_label"]["WARN"]["precision"] == 0.5
+    assert metrics["per_label"]["WARN"]["f1"] == 0.6667
+    assert metrics["macro_f1"] == 0.5556
     assert metrics["timing"]["total_records"] == 3
     assert metrics["timing"]["avg_ms_per_record"] == 10.0

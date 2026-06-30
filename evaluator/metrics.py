@@ -28,13 +28,23 @@ def precision_recall_by_label(matrix, labels=LABELS):
 
         precision_denominator = true_positive + false_positive
         recall_denominator = true_positive + false_negative
+        precision = (
+            true_positive / precision_denominator
+            if precision_denominator
+            else 0
+        )
+        recall = (
+            true_positive / recall_denominator
+            if recall_denominator
+            else 0
+        )
+        f1_denominator = precision + recall
 
         metrics[label] = {
-            "precision": round(true_positive / precision_denominator, 4)
-            if precision_denominator
-            else 0,
-            "recall": round(true_positive / recall_denominator, 4)
-            if recall_denominator
+            "precision": round(precision, 4),
+            "recall": round(recall, 4),
+            "f1": round((2 * precision * recall) / f1_denominator, 4)
+            if f1_denominator
             else 0,
             "support": sum(matrix[label].values()),
         }
@@ -48,12 +58,20 @@ def build_metrics(results, elapsed_seconds):
     total = len(results)
     unlabeled_count = total - labeled_count
 
+    per_label = precision_recall_by_label(matrix)
+    macro_f1 = (
+        round(sum(item["f1"] for item in per_label.values()) / len(LABELS), 4)
+        if labels_have_support(per_label)
+        else 0
+    )
+
     return {
         "labeled_count": labeled_count,
         "unlabeled_count": unlabeled_count,
         "accuracy": round(correct / labeled_count, 4) if labeled_count else 0,
+        "macro_f1": macro_f1,
         "confusion_matrix": matrix,
-        "per_label": precision_recall_by_label(matrix),
+        "per_label": per_label,
         "timing": {
             "total_records": total,
             "total_seconds": round(elapsed_seconds, 6),
@@ -61,3 +79,7 @@ def build_metrics(results, elapsed_seconds):
             "throughput_per_sec": round(total / elapsed_seconds, 2) if elapsed_seconds else 0,
         },
     }
+
+
+def labels_have_support(per_label):
+    return any(item["support"] for item in per_label.values())

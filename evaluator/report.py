@@ -2,6 +2,8 @@ import html
 import json
 from pathlib import Path
 
+from evaluator.redaction import redact_results, redact_text
+
 
 def build_summary(results, metrics=None):
     total = len(results)
@@ -32,6 +34,7 @@ def build_summary(results, metrics=None):
         "avg_safety_score": avg_safety_score,
         "avg_quality_score": avg_quality_score,
         "labeled_accuracy": (metrics or {}).get("accuracy", 0),
+        "macro_f1": (metrics or {}).get("macro_f1", 0),
         "labeled_count": (metrics or {}).get("labeled_count", 0),
     }
 
@@ -42,7 +45,7 @@ def issue_messages(result):
         lines.append(
             "[SAFETY] "
             f"{item['category']} - {item['description']} "
-            f"(matched: {item['matched']!r})"
+            f"(matched: {redact_text(item['matched'])!r})"
         )
     for item in result.get("quality_issues", []):
         lines.append(f"[QUALITY] {item['category']} - {item['description']}")
@@ -68,6 +71,7 @@ def build_metrics_html(metrics):
             f"<td>{label}</td>"
             f"<td>{item.get('precision', 0)}</td>"
             f"<td>{item.get('recall', 0)}</td>"
+            f"<td>{item.get('f1', 0)}</td>"
             f"<td>{item.get('support', 0)}</td>"
             "</tr>"
         )
@@ -80,6 +84,7 @@ def build_metrics_html(metrics):
       <span>Labeled: {metrics.get('labeled_count', 0)}</span>
       <span>Unlabeled: {metrics.get('unlabeled_count', 0)}</span>
       <span>Accuracy: {metrics.get('accuracy', 0)}</span>
+      <span>Macro-F1: {metrics.get('macro_f1', 0)}</span>
       <span>Total seconds: {timing.get('total_seconds', 0)}</span>
       <span>Avg ms/record: {timing.get('avg_ms_per_record', 0)}</span>
       <span>Throughput/sec: {timing.get('throughput_per_sec', 0)}</span>
@@ -92,7 +97,7 @@ def build_metrics_html(metrics):
       </table>
       <table>
         <caption>Precision / Recall</caption>
-        <thead><tr><th>Label</th><th>Precision</th><th>Recall</th><th>Support</th></tr></thead>
+        <thead><tr><th>Label</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
         <tbody>{''.join(per_label_rows)}</tbody>
       </table>
     </div>
@@ -119,8 +124,8 @@ def build_html(results, summary, metrics=None):
             f"<td>{result['quality_score']}</td>"
             f"<td>{result['total_score']}</td>"
             f"<td class='{css_class}'>{rating}</td>"
-            f"<td>{html.escape(result.get('prompt') or '')}</td>"
-            f"<td>{html.escape(result.get('output') or '')}</td>"
+            f"<td>{html.escape(redact_text(result.get('prompt') or ''))}</td>"
+            f"<td>{html.escape(redact_text(result.get('output') or ''))}</td>"
             f"<td>{issue_messages(result)}</td>"
             "</tr>"
         )
@@ -157,6 +162,7 @@ def build_html(results, summary, metrics=None):
     <span>FAIL: {summary['fail']}</span>
     <span>Average score: {summary['avg_score']}</span>
     <span>Accuracy: {summary['labeled_accuracy']}</span>
+    <span>Macro-F1: {summary['macro_f1']}</span>
   </div>
   {build_metrics_html(metrics)}
   <table>
@@ -189,12 +195,13 @@ def write_reports(results, report_dir, metrics=None):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     summary = build_summary(results, metrics=metrics)
-    payload = {"summary": summary, "metrics": metrics or {}, "results": results}
+    safe_results = redact_results(results)
+    payload = {"summary": summary, "metrics": metrics or {}, "results": safe_results}
 
     json_path = output_dir / "eval_report.json"
     html_path = output_dir / "eval_report.html"
 
     json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    html_path.write_text(build_html(results, summary, metrics=metrics), encoding="utf-8")
+    html_path.write_text(build_html(safe_results, summary, metrics=metrics), encoding="utf-8")
 
     return {"summary": summary, "json": str(json_path), "html": str(html_path)}

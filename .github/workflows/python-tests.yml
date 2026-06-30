@@ -31,3 +31,6 @@ jobs:
           --threshold-profile balanced
           --min-accuracy 0.95
           --max-fail-rate 0.34
+          --min-fail-recall 0.95
+          --min-warn-precision 0.80
+          --min-macro-f1 0.90
