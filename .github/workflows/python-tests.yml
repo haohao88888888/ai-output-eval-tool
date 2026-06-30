@@ -23,3 +23,11 @@ jobs:
 
       - name: Run pytest
         run: pytest -q
+
+      - name: Run evaluation quality gates
+        run: >
+          python evaluate.py
+          --input cases/eval_dataset.json
+          --threshold-profile balanced
+          --min-accuracy 0.95
+          --max-fail-rate 0.34

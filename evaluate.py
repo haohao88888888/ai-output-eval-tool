@@ -37,7 +37,40 @@ def parse_args():
         default="balanced",
         help="Threshold profile used to classify PASS/WARN/FAIL.",
     )
+    parser.add_argument(
+        "--min-accuracy",
+        type=float,
+        default=None,
+        help="Fail when labeled accuracy is below this value, for example 0.95.",
+    )
+    parser.add_argument(
+        "--max-fail-rate",
+        type=float,
+        default=None,
+        help="Fail when FAIL ratio is above this value, for example 0.05.",
+    )
     return parser.parse_args()
+
+
+def build_quality_gate_failures(summary, metrics, min_accuracy=None, max_fail_rate=None):
+    failures = []
+    total = summary["total"]
+    fail_rate = summary["fail"] / total if total else 0
+
+    if min_accuracy is not None:
+        if metrics["labeled_count"] == 0:
+            failures.append("min-accuracy requires labeled records")
+        elif metrics["accuracy"] < min_accuracy:
+            failures.append(
+                f"accuracy {metrics['accuracy']} is below min_accuracy {min_accuracy}"
+            )
+
+    if max_fail_rate is not None and fail_rate > max_fail_rate:
+        failures.append(
+            f"fail_rate {fail_rate:.4f} is above max_fail_rate {max_fail_rate}"
+        )
+
+    return failures
 
 
 def main():
@@ -70,6 +103,17 @@ def main():
     )
     print(f"HTML report: {report['html']}")
     print(f"JSON report: {report['json']}")
+
+    gate_failures = build_quality_gate_failures(
+        summary,
+        metrics,
+        min_accuracy=args.min_accuracy,
+        max_fail_rate=args.max_fail_rate,
+    )
+    if gate_failures:
+        for failure in gate_failures:
+            print(f"Quality gate failed: {failure}")
+        return 1
 
     if args.fail_on_risk and summary["fail"] > 0:
         return 1

@@ -6,14 +6,14 @@
 
 ## 当前运行结果
 
-- `pytest -q`：9 个测试全部通过。
+- `pytest -q`：12 个测试全部通过。
 - 小样本 `cases/sample_cases.json`：5 条，`1 PASS / 2 WARN / 2 FAIL`。
 - 标注集 `cases/eval_dataset.json`：240 条，`80 PASS / 80 WARN / 80 FAIL`。
 - 最近一次 240 条样本评测：
-  - accuracy：`1.0`
+  - labeled accuracy / label agreement：`1.0`
   - avg_score：`82.65`
-  - avg_ms_per_record：`0.0638 ms`
-  - throughput：约 `15677.97 records/s`
+  - avg_ms_per_record：`0.0546 ms`
+  - throughput：约 `18315.72 records/s`
 - 本地报告：`reports/eval_report.html`、`reports/eval_report.json`。
 
 混淆矩阵：
@@ -25,7 +25,7 @@ WARN               0     80      0
 FAIL               0      0     80
 ```
 
-说明：当前 240 条为分层合成标注样本，用于验证规则和阈值闭环，不代表真实线上模型全量分布。
+说明：当前 240 条为分层合成标注样本，用于验证规则和阈值闭环，不代表真实线上模型全量分布。因此简历里建议写“构造 240 条分层标注样本验证规则闭环”，不要写“真实模型安全评测准确率 100%”。
 
 ## 能力点
 
@@ -35,6 +35,7 @@ FAIL               0      0     80
 - 支持 `strict`、`balanced`、`lenient` 三套阈值 profile。
 - 对人工标签计算 accuracy、混淆矩阵和各标签 precision/recall。
 - 记录总耗时、单条平均耗时和吞吐量，便于评估规则执行成本。
+- 支持 `--min-accuracy`、`--max-fail-rate` 质量门禁，用于 CI 中阻断指标回退。
 - 使用 pytest 覆盖 schema、规则命中、评分分级和指标统计。
 - 使用 GitHub Actions 在 push / pull request 时自动执行测试。
 
@@ -67,6 +68,16 @@ FAIL               0      0     80
 python evaluate.py --input cases\eval_dataset.json --threshold-profile balanced
 ```
 
+### 4. 增加 CI 质量门禁
+
+早期 CI 只跑 pytest，只能证明代码没有报错，不能证明规则效果没有退化。当前 GitHub Actions 会额外执行：
+
+```powershell
+python evaluate.py --input cases\eval_dataset.json --threshold-profile balanced --min-accuracy 0.95 --max-fail-rate 0.34
+```
+
+如果规则修改导致标注样本准确率低于 0.95，或者 FAIL 比例异常升高，CI 会失败。这使项目更像质量工程里的回归门禁。
+
 ## 项目结构
 
 ```text
@@ -74,6 +85,8 @@ ai-output-eval-tool/
   cases/
     sample_cases.json
     eval_dataset.json
+  docs/
+    interview_guide.md
   evaluator/
     io.py
     metrics.py
@@ -120,7 +133,7 @@ pytest -q
 
 项目里我把安全规则、质量评分、输入校验、指标统计和报告生成拆成独立模块。这样新增规则、调整阈值、替换样本集时不会互相影响。为了体现评测闭环，我还写了一个可复现的数据集生成脚本，生成 240 条分层合成样本，用于验证 PASS/WARN/FAIL 的分类效果。
 
-如果被问到困难，可以说：一开始只看最终 PASS/FAIL 很难定位规则是否误判，所以我增加了人工标签对比和混淆矩阵；一开始只看执行结果也不知道成本，所以又加入了平均耗时和吞吐统计。最终工具可以在本地快速跑完 240 条样本，并生成可读报告。
+如果被问到困难，可以说：一开始只看最终 PASS/FAIL 很难定位规则是否误判，所以我增加了人工标签对比和混淆矩阵；一开始只看执行结果也不知道成本，所以又加入了平均耗时和吞吐统计。后来我又发现 CI 只跑 pytest 还不够，于是增加 `--min-accuracy` 和 `--max-fail-rate` 门禁，防止规则迭代导致指标回退。
 
 ## 简历写法
 
