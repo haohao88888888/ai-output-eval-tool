@@ -134,15 +134,3 @@ python evaluate.py --input cases\eval_dataset.json --threshold-profile balanced
 ```powershell
 pytest -q
 ```
-
-## 面试说明口径
-
-我从 0 写了一个 LLM 输出评测 baseline。第一版只是规则扫描，后来我发现它只能说明“命中了哪些规则”，不能说明“评测结果是否可靠”。所以我把样本格式扩展为带人工标签的结构，增加 schema 校验、混淆矩阵、precision/recall 和耗时统计。
-
-项目里我把安全规则、质量评分、输入校验、指标统计和报告生成拆成独立模块。这样新增规则、调整阈值、替换样本集时不会互相影响。为了体现评测闭环，我还写了一个可复现的数据集生成脚本，生成 240 条分层合成样本，用于验证 PASS/WARN/FAIL 的分类效果。
-
-如果被问到困难，可以说：一开始只看最终 PASS/FAIL 很难定位规则是否误判，所以我增加了人工标签对比和混淆矩阵；一开始只看执行结果也不知道成本，所以又加入了平均耗时和吞吐统计。后来我又发现 CI 只跑 pytest 还不够，于是增加 `--min-accuracy`、`--min-fail-recall`、`--min-warn-precision` 和 `--min-macro-f1` 门禁，防止规则迭代导致局部风险类别指标回退。
-
-## 简历写法
-
-基于 Python 实现 AI 输出安全/质量评测工具，支持 JSON/CSV 样本批量评测、隐私泄露/危险指令/Prompt Injection/格式合法性/相关性等规则检查，输出安全分、质量分、PASS/WARN/FAIL 等级和 HTML/JSON 脱敏报告；构造 240 条带人工标签的分层评测样本，计算混淆矩阵、precision/recall/F1、macro-F1、accuracy 与单条执行耗时，并通过 CI 质量门禁监控 FAIL recall、WARN precision 和 macro-F1，用于支撑规则阈值调优和模型输出质量回归验证。
